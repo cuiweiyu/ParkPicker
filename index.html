@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>公园探索 - 找到离家最合适的公园</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --primary: #2d9f6f;
+      --primary-light: #e8f5ee;
+      --primary-dark: #1e7a50;
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #2c3e50;
+      --text-secondary: #7f8c8d;
+      --border: #e8ecf1;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08);
+      --radius: 10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      z-index: 10;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+
+    .logo {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo svg { flex-shrink: 0; }
+
+    .search-box {
+      flex: 1;
+      max-width: 600px;
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .search-box:focus-within { border-color: var(--primary); }
+
+    .search-box input {
+      flex: 1;
+      border: none;
+      padding: 10px 14px;
+      font-size: 14px;
+      background: transparent;
+      outline: none;
+      color: var(--text);
+    }
+
+    .search-box input::placeholder { color: var(--text-secondary); }
+
+    .search-box button {
+      padding: 10px 20px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+
+    .search-box button:hover { background: var(--primary-dark); }
+
+    .api-key-hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .api-key-hint a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 380px;
+      min-width: 380px;
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Compact Filter Bar */
+    .filter-compact {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 2px;
+      margin-bottom: 6px;
+      background: var(--bg);
+      border-radius: 6px;
+      padding: 3px;
+    }
+
+    .filter-tab {
+      flex: 1;
+      text-align: center;
+      padding: 6px 4px;
+      font-size: 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: all 0.2s;
+      user-select: none;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .filter-tab:hover { color: var(--text); }
+
+    .filter-tab.active {
+      background: var(--card);
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    .filter-tab .dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      margin-left: 3px;
+      vertical-align: middle;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .filter-tab .dot.show { opacity: 1; }
+
+    .filter-select {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--card);
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    .filter-select:focus { border-color: var(--primary); }
+
+    /* Stats */
+    .stats-bar {
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .stats-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .stats-text strong {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .sort-btn {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: all 0.2s;
+    }
+
+    .sort-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    .sort-btn.active { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+
+    /* Park List */
+    .park-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .park-list::-webkit-scrollbar { width: 6px; }
+    .park-list::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+
+    .park-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .park-card:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow);
+      transform: translateY(-1px);
+    }
+
+    .park-card.active {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    .park-card.matched {
+      border-color: var(--primary);
+      background: linear-gradient(135deg, #e8f5ee 0%, #f0faf5 100%);
+      box-shadow: 0 0 0 2px rgba(45,159,111,0.15), var(--shadow);
+    }
+
+    .park-card.matched .park-name::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: var(--primary);
+      border-radius: 50%;
+      flex-shrink: 0;
+      animation: pulse-dot 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.3); }
+    }
+
+    .park-card.dimmed {
+      opacity: 0.4;
+    }
+
+    .park-card.dimmed:hover {
+      opacity: 0.7;
+    }
+
+    .park-name {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .park-name .tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    .park-address {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .park-meta {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+    }
+
+    .park-meta span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .meta-distance { color: #e67e22; }
+    .meta-drive { color: #3498db; }
+    .meta-walk { color: #9b59b6; }
+
+    /* Children Facility Tags */
+    .facility-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .facility-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .facility-tag.playground { background: #fef3e2; color: #e67e22; }
+    .facility-tag.slide { background: #fde8e8; color: #e74c3c; }
+    .facility-tag.swing { background: #fef9e7; color: #d4ac0d; }
+    .facility-tag.sand { background: #fef9e7; color: #b7950b; }
+    .facility-tag.water { background: #e8f4fd; color: #3498db; }
+    .facility-tag.kids { background: #fde8f0; color: #e91e63; }
+    .facility-tag.family { background: #e8f5ee; color: #2d9f6f; }
+    .facility-tag.ride { background: #f3e8fd; color: #8e44ad; }
+
+    .facility-section-title {
+      font-size: 11px;
+      color: #e74c3c;
+      font-weight: 600;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .no-facility {
+      font-size: 11px;
+      color: #ccc;
+      margin-top: 4px;
+    }
+
+    .loading-card {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .loading-spinner {
+      display: inline-block;
+      width: 24px;
+      height: 24px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 10px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-secondary);
+    }
+
+    .empty-state svg { margin-bottom: 12px; opacity: 0.4; }
+    .empty-state p { font-size: 14px; line-height: 1.6; }
+
+    /* Map */
+    .map-container {
+      flex: 1;
+      position: relative;
+    }
+
+    #mapContainer {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Route Info Panel */
+    .route-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      right: 20px;
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      padding: 16px 20px;
+      display: none;
+      z-index: 5;
+    }
+
+    .route-panel.show { display: block; }
+
+    .route-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .route-title { font-size: 15px; font-weight: 600; }
+
+    .route-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: var(--bg);
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+    }
+
+    .route-close:hover { background: #eee; }
+
+    .route-details {
+      display: flex;
+      gap: 24px;
+      font-size: 14px;
+    }
+
+    .route-detail-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .route-detail-item .label { color: var(--text-secondary); }
+    .route-detail-item .value { font-weight: 600; }
+
+    /* API Key Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.hidden { display: none; }
+
+    .modal {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 32px;
+      max-width: 480px;
+      width: 90%;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.2);
+    }
+
+    .modal h2 {
+      font-size: 20px;
+      margin-bottom: 12px;
+      color: var(--primary);
+    }
+
+    .modal p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    .modal input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 16px;
+    }
+
+    .modal input:focus { border-color: var(--primary); }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .btn-primary {
+      padding: 10px 24px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .btn-primary:hover { background: var(--primary-dark); }
+
+    .btn-secondary {
+      padding: 10px 24px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Map Legend */
+    .map-legend {
+      position: absolute; bottom: 20px; left: 12px;
+      background: rgba(255,255,255,0.94); border-radius: 10px;
+      padding: 12px 14px; font-size: 12px; color: #333;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+      z-index: 100; user-select: none;
+      min-width: 110px;
+    }
+    .legend-title { font-weight: 700; font-size: 13px; margin-bottom: 6px; color: #111; }
+    .legend-section { margin-bottom: 6px; }
+    .legend-label { font-size: 11px; color: #888; margin-bottom: 3px; }
+    .legend-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+    .legend-dot {
+      border-radius: 50%; border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25); flex-shrink: 0;
+      background: #5b8c5a;
+    }
+
+    /* Mobile Responsive */
+    @media (max-width: 768px) {
+      .sidebar { width: 100%; min-width: unset; }
+      .main-content { flex-direction: column; }
+      .map-container { min-height: 50vh; }
+      .api-key-hint { display: none; }
+      .map-legend { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+      公园探索
+    </div>
+    <div class="search-box">
+      <input type="text" id="addressInput" placeholder="输入出发地址，如：闵行海梦一方" value="闵行海梦一方">
+      <button onclick="searchFromAddress()">搜索公园</button>
+    </div>
+    <div class="api-key-hint">
+      <a href="https://lbs.amap.com/dev/key/app" target="_blank">获取高德Key</a>
+      <span style="margin-left:12px;color:var(--primary);cursor:pointer;text-decoration:underline" onclick="showApiKeyModal()">修改Key</span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <!-- Compact Filter Bar -->
+      <div class="filter-compact">
+        <div class="filter-tabs" id="filterTabs">
+          <div class="filter-tab active" data-tab="distance" onclick="switchFilterTab('distance')">距离<span class="dot" id="dotDistance"></span></div>
+          <div class="filter-tab" data-tab="drive" onclick="switchFilterTab('drive')">车程<span class="dot" id="dotDrive"></span></div>
+          <div class="filter-tab" data-tab="size" onclick="switchFilterTab('size')">规模<span class="dot" id="dotSize"></span></div>
+          <div class="filter-tab" data-tab="facility" onclick="switchFilterTab('facility')">设施<span class="dot" id="dotFacility"></span></div>
+          <div class="filter-tab" data-tab="rating" onclick="switchFilterTab('rating')">评分<span class="dot" id="dotRating"></span></div>
+        </div>
+        <select class="filter-select" id="filterSelect" onchange="onFilterSelect()"></select>
+      </div>
+
+      <!-- Stats & Sort -->
+      <div class="stats-bar">
+        <span class="stats-text" id="statsText">找到 <strong id="parkCount">0</strong> 个公园</span>
+        <div style="display:flex;gap:6px;">
+          <button class="sort-btn active" onclick="sortParks('distance', this)">按距离</button>
+          <button class="sort-btn" onclick="sortParks('driveTime', this)">按车程</button>
+          <button class="sort-btn" onclick="sortParks('size', this)">按规模</button>
+          <button class="sort-btn" onclick="sortParks('rating', this)">按评分</button>
+        </div>
+      </div>
+
+      <!-- Park List -->
+      <div class="park-list" id="parkList">
+        <div class="empty-state">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          <p>输入出发地址后点击搜索<br>即可发现附近的公园</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map -->
+    <div class="map-container">
+      <div id="mapContainer"></div>
+
+      <!-- Map Legend -->
+      <div class="map-legend">
+        <div class="legend-title">图例</div>
+        <div class="legend-section">
+          <div class="legend-label">公园规模</div>
+          <div class="legend-row"><span class="legend-dot" style="width:10px;height:10px;"></span> 小型</div>
+          <div class="legend-row"><span class="legend-dot" style="width:16px;height:16px;"></span> 中型</div>
+          <div class="legend-row"><span class="legend-dot" style="width:24px;height:24px;"></span> 大型</div>
+        </div>
+        <div class="legend-section">
+          <div class="legend-label">距离</div>
+          <div class="legend-row"><span class="legend-dot" style="width:10px;height:10px;background:#2d9f6f;"></span> &lt;10km</div>
+          <div class="legend-row"><span class="legend-dot" style="width:10px;height:10px;background:#e67e22;"></span> 10-30km</div>
+          <div class="legend-row"><span class="legend-dot" style="width:10px;height:10px;background:#e74c3c;"></span> &gt;30km</div>
+        </div>
+      </div>
+
+      <!-- Route Panel -->
+      <div class="route-panel" id="routePanel">
+        <div class="route-header">
+          <span class="route-title" id="routeTitle">路线详情</span>
+          <button class="route-close" onclick="closeRoutePanel()">&times;</button>
+        </div>
+        <div class="route-details" id="routeDetails"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Key Modal -->
+  <div class="modal-overlay" id="apiKeyModal">
+    <div class="modal">
+      <h2>配置高德地图 API</h2>
+      <p>使用本应用需要高德地图 JS API Key 和安全密钥。<br>
+      前往 <a href="https://lbs.amap.com/dev/key/app" target="_blank" style="color:var(--primary)">高德开放平台</a> 创建应用，添加 Key 时选择「Web端(JS API)」类型，创建后同时获得 Key 和安全密钥。</p>
+      <input type="text" id="apiKeyInput" placeholder="粘贴 JS API Key">
+      <input type="text" id="securityInput" placeholder="粘贴安全密钥（安全密钥/jscode）">
+      <div id="apiError" style="color:#e74c3c;font-size:13px;margin-bottom:10px;display:none"></div>
+      <div class="modal-actions">
+        <button class="btn-primary" onclick="saveApiKeyAndInit()">确认并开始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Debug Log -->
+  <div id="debugLog" style="
+    position:fixed;bottom:10px;right:10px;width:360px;max-height:200px;
+    overflow-y:auto;background:rgba(0,0,0,0.85);color:#0f0;font-size:11px;
+    font-family:monospace;padding:8px;border-radius:6px;z-index:999;
+    display:none;
+  "></div>
+
+  <script>
+    // ==================== Configuration ====================
+    const CONFIG = {
+      DEFAULT_ADDRESS: '闵行海梦一方',
+      SEARCH_RADIUS: 50000,
+      SEARCH_PAGESIZE: 50,
+      MAX_DRIVING_CALC: 60,
+      DRIVE_BATCH_SIZE: 5,
+    };
+
+    // ==================== Debug Log ====================
+    function log(msg) {
+      console.log('[公园探索]', msg);
+      const el = document.getElementById('debugLog');
+      if (el) {
+        el.style.display = 'block';
+        const time = new Date().toLocaleTimeString();
+        el.innerHTML += `<div>[${time}] ${msg}</div>`;
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+
+    // ==================== State ====================
+    let state = {
+      map: null,
+      startLngLat: null,
+      startMarker: null,
+      parks: [],
+      currentSort: 'distance',
+      filters: { distance: 'all', drive: 'all', size: 'all', facility: 'all', rating: 'all' },
+      activeParkId: null,
+      drivingRoute: null,
+      drivingReady: false,
+    };
+
+    // ==================== API Key Management ====================
+    function getApiKey() {
+      return localStorage.getItem('amap_js_api_key') || '';
+    }
+
+    function getSecurityKey() {
+      return localStorage.getItem('amap_security_key') || '';
+    }
+
+    function saveApiKeyAndInit() {
+      const key = document.getElementById('apiKeyInput').value.trim();
+      const securityKey = document.getElementById('securityInput').value.trim();
+      if (!key) {
+        document.getElementById('apiError').style.display = 'block';
+        document.getElementById('apiError').textContent = '请输入 JS API Key';
+        return;
+      }
+      localStorage.setItem('amap_js_api_key', key);
+      localStorage.setItem('amap_security_key', securityKey);
+      document.getElementById('apiKeyModal').classList.add('hidden');
+      loadAmapScript(key, securityKey);
+    }
+
+    let _loadedVersion = null;
+    let _fallbackAttempted = false;
+
+    function loadAmapScript(key, securityKey) {
+      // Set security config BEFORE loading script (required for v2.0)
+      if (securityKey) {
+        window._AMapSecurityConfig = {
+          securityJsCode: securityKey,
+        };
+        log('安全密钥已设置，使用 v2.0');
+        doLoadAmap(key, '2.0');
+      } else {
+        log('无安全密钥，使用 v1.4.15（无需安全密钥）');
+        _fallbackAttempted = true;
+        doLoadAmap(key, '1.4.15');
+      }
+    }
+
+    function doLoadAmap(key, version) {
+      if (_loadedVersion === version) {
+        log('v' + version + ' 已加载过，跳过重复加载');
+        return;
+      }
+      _loadedVersion = version;
+
+      const plugins = 'AMap.PlaceSearch,AMap.Driving,AMap.Geocoder,AMap.CitySearch';
+      const script = document.createElement('script');
+      script.src = `https://webapi.amap.com/maps?v=${version}&key=${key}&plugin=${plugins}`;
+      script.onload = () => {
+        log(`高德地图 v${version} 加载成功`);
+        try {
+          initMap();
+          log('地图初始化成功');
+          searchFromAddress();
+        } catch (e) {
+          log('初始化出错: ' + e.message);
+          // v2.0 with wrong security config - fallback to v1.4.15
+          if (version === '2.0' && !_fallbackAttempted) {
+            _fallbackAttempted = true;
+            log('v2.0 初始化失败，尝试降级到 v1.4.15...');
+            doLoadAmap(key, '1.4.15');
+          }
+        }
+      };
+      script.onerror = () => {
+        log('地图JS加载失败');
+        alert('高德地图JS加载失败，请检查网络或API Key');
+      };
+      document.head.appendChild(script);
+    }
+
+    // ==================== Init ====================
+    function showApiKeyModal() {
+      document.getElementById('apiKeyInput').value = getApiKey();
+      document.getElementById('securityInput').value = getSecurityKey();
+      document.getElementById('apiError').style.display = 'none';
+      document.getElementById('apiKeyModal').classList.remove('hidden');
+    }
+
+    function init() {
+      const key = getApiKey();
+      if (key) {
+        document.getElementById('apiKeyModal').classList.add('hidden');
+        loadAmapScript(key, getSecurityKey());
+      }
+    }
+
+    function initMap() {
+      state.map = new AMap.Map('mapContainer', {
+        zoom: 11,
+        center: [121.38, 31.11],
+        mapStyle: 'amap://styles/whitesmoke',
+        viewMode: '2D',
+      });
+      log('地图渲染完成');
+    }
+
+    // ==================== Address Search ====================
+    function searchFromAddress() {
+      const address = document.getElementById('addressInput').value.trim();
+      if (!address) { alert('请输入出发地址'); return; }
+      if (!state.map) { alert('地图尚未加载，请先配置API Key'); return; }
+
+      log('正在解析地址: ' + address);
+      const geocoder = new AMap.Geocoder({ city: '上海' });
+      geocoder.getLocation(address, (status, result) => {
+        log('地址解析结果: status=' + status);
+        if (status === 'complete' && result.geocodes && result.geocodes.length > 0) {
+          const lnglat = result.geocodes[0].location;
+          state.startLngLat = [lnglat.lng, lnglat.lat];
+          log('地址坐标: ' + lnglat.lng + ',' + lnglat.lat);
+          setStartMarker(state.startLngLat, address);
+          state.map.setCenter(state.startLngLat);
+          state.map.setZoom(12);
+          searchParks(state.startLngLat);
+        } else {
+          log('地址解析失败: ' + result);
+          // INVALID_USER_SCODE means v2.0 needs security key - fallback to v1.4.15
+          if (result === 'INVALID_USER_SCODE') {
+            log('检测到安全密钥错误，自动切换到 v1.4.15 重试...');
+            const key = getApiKey();
+            // Remove old map
+            if (state.map) { state.map.destroy(); state.map = null; }
+            doLoadAmap(key, '1.4.15');
+            return;
+          }
+          alert('地址解析失败: ' + result + '\n请检查API Key是否正确');
+        }
+      });
+    }
+
+    function setStartMarker(lnglat, title) {
+      if (state.startMarker) state.startMarker.setMap(null);
+
+      const label = `<div style="
+        background:#e74c3c;color:white;padding:4px 10px;border-radius:12px;
+        font-size:12px;font-weight:600;white-space:nowrap;
+        box-shadow:0 2px 8px rgba(231,76,60,0.4);
+      ">${title}</div>`;
+
+      state.startMarker = new AMap.Marker({
+        position: lnglat,
+        content: `<div style="position:relative;">${label}<div style="
+          width:0;height:0;border-left:6px solid transparent;
+          border-right:6px solid transparent;border-top:6px solid #e74c3c;
+          position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);
+        "></div></div>`,
+        offset: new AMap.Pixel(-40, -30),
+        zIndex: 200,
+      });
+      state.startMarker.setMap(state.map);
+    }
+
+    // ==================== Estimate Drive Time from Straight Distance ====================
+    function estimateDrive(straightDistMeters) {
+      // Road distance ~1.35x straight line; avg urban speed ~25km/h, suburban ~40km/h
+      const roadDist = straightDistMeters * 1.35;
+      const distKm = roadDist / 1000;
+      const speedKmH = distKm < 15 ? 25 : distKm < 40 ? 35 : 45;
+      const durationMin = (distKm / speedKmH) * 60;
+      return {
+        distance: roadDist,
+        duration: durationMin * 60,  // seconds
+        taxiCost: 0,
+        isEstimate: true,
+      };
+    }
+
+    // ==================== Park Analysis ====================
+    function analyzePark(park) {
+      const name = park.name || '';
+      const type = park.type || '';
+      const typeLower = type.toLowerCase();
+
+      // Determine size category
+      let size = 'medium';
+      const largeKW = ['森林', '郊野', '湿地', '国家', '植物园', '野生动物', '生态', '滨江', '遗址', '雕塑'];
+      const smallKW = ['口袋', '社区', '街心', '街旁', '小区', '小游园', '微'];
+
+      const nameType = name + type;
+      for (const kw of largeKW) {
+        if (nameType.includes(kw)) { size = 'large'; break; }
+      }
+      if (size === 'medium') {
+        for (const kw of smallKW) {
+          if (nameType.includes(kw)) { size = 'small'; break; }
+        }
+      }
+
+      // Determine park category/type
+      let category = '城市公园';
+      if (typeLower.includes('森林')) category = '森林公园';
+      else if (typeLower.includes('湿地')) category = '湿地公园';
+      else if (typeLower.includes('郊野')) category = '郊野公园';
+      else if (typeLower.includes('遗址')) category = '遗址公园';
+      else if (typeLower.includes('植物')) category = '植物园';
+      else if (typeLower.includes('动物园')) category = '动物园';
+      else if (typeLower.includes('主题') || typeLower.includes('游乐')) category = '主题乐园';
+      else if (nameType.includes('口袋') || nameType.includes('社区')) category = '社区公园';
+      else if (nameType.includes('滨江') || nameType.includes('河')) category = '滨水公园';
+      else if (nameType.includes('山') || nameType.includes('峰')) category = '山地公园';
+
+      // Extract rating if available
+      let rating = null;
+      if (park.biz_ext && park.biz_ext.rating) {
+        rating = parseFloat(park.biz_ext.rating);
+      }
+
+      // Extract ticket cost if available
+      let cost = null;
+      if (park.biz_ext && park.biz_ext.cost) {
+        cost = parseFloat(park.biz_ext.cost);
+      }
+
+      // Photo count as popularity proxy
+      const photoCount = (park.photos && park.photos.length) || 0;
+
+      // Try to get area from deep_info or biz_ext
+      let areaStr = null;
+      if (park.deep_info && park.deep_info.area) {
+        areaStr = park.deep_info.area;
+      } else if (park.biz_ext && park.biz_ext.area) {
+        areaStr = park.biz_ext.area;
+      }
+
+      // Review count as popularity indicator
+      let reviewCount = null;
+      if (park.biz_ext && park.biz_ext.review_count) {
+        reviewCount = parseInt(park.biz_ext.review_count);
+      }
+
+      // Tag/score from biz_ext (e.g., "4.5分")
+      let tagScore = null;
+      if (park.biz_ext && park.biz_ext.tag_score) {
+        tagScore = park.biz_ext.tag_score;
+      }
+
+      park._size = size;
+      park._category = category;
+      park._rating = rating;
+      park._cost = cost;
+      park._photoCount = photoCount;
+      park._areaStr = areaStr;
+      park._reviewCount = reviewCount;
+      park._tagScore = tagScore;
+
+      log('公园分析: ' + name + ' → ' + size + ' / ' + category +
+        (rating ? ' / 评分' + rating : '') +
+        (cost ? ' / 门票' + cost : '') +
+        (reviewCount ? ' / ' + reviewCount + '条评价' : '') +
+        (areaStr ? ' / ' + areaStr : ''));
+
+      analyzeFacilities(park);
+    }
+
+    // ==================== Children Facility Analysis ====================
+    function analyzeFacilities(park) {
+      const name = (park.name || '').toLowerCase();
+      const type = (park.type || '').toLowerCase();
+      const address = (park.address || '').toLowerCase();
+      const allText = name + type + address;
+
+      const facilities = [];
+
+      // Slide keywords
+      if (/滑梯|滑滑梯|组合滑梯|儿童滑梯|大滑梯/.test(allText)) {
+        facilities.push({ type: 'slide', label: '滑梯' });
+      }
+
+      // Swing keywords
+      if (/秋千|荡秋千|摇摇马|跷跷板/.test(allText)) {
+        facilities.push({ type: 'swing', label: '秋千' });
+      }
+
+      // Sand pit keywords
+      if (/沙坑|沙池|沙地|挖沙|玩沙|白沙池/.test(allText)) {
+        facilities.push({ type: 'sand', label: '沙坑' });
+      }
+
+      // Water play keywords
+      if (/戏水|喷泉|水池|亲水|玩水|水乐园|水上|泳池/.test(allText)) {
+        facilities.push({ type: 'water', label: '戏水' });
+      }
+
+      // General playground keywords
+      if (/儿童乐园|儿童游乐|游乐场|游乐区|儿童区|儿童活动|童趣|亲子乐园/.test(allText)) {
+        facilities.push({ type: 'playground', label: '游乐场' });
+      }
+
+      // Kids-friendly keywords
+      if (/低幼|幼儿|宝宝|亲子|遛娃|儿童公园|少儿|青少年/.test(allText)) {
+        facilities.push({ type: 'kids', label: '亲子' });
+      }
+
+      // Family facilities
+      if (/露营|帐篷|野餐|烧烤|草坪|大草坪|绿地|花园/.test(allText)) {
+        facilities.push({ type: 'family', label: '亲子露营' });
+      }
+
+      // Rides / amusement
+      if (/摩天轮|过山车|碰碰车|旋转木马|小火车|划船|游船|脚踏船/.test(allText)) {
+        facilities.push({ type: 'ride', label: '游乐设施' });
+      }
+
+      // Deduplicate by type
+      const seen = new Set();
+      park._facilities = facilities.filter(f => {
+        if (seen.has(f.type)) return false;
+        seen.add(f.type);
+        return true;
+      });
+    }
+
+    // ==================== Merge Scenic Spot Ratings ====================
+    // Amap only provides biz_ext.rating for 风景名胜 (scenic spots), not for 公园 (parks).
+    // So we search both types in parallel and merge scenic ratings into park data.
+    function searchWithType(type, keyword, center, pages) {
+      return new Promise((resolve) => {
+        const ps = new AMap.PlaceSearch({
+          type: type || undefined,
+          pageSize: CONFIG.SEARCH_PAGESIZE,
+          pageIndex: 1,
+          extensions: 'all',
+        });
+        let allResults = [];
+        function fetchPage(idx) {
+          if (idx >= pages) { resolve(allResults); return; }
+          ps.setPageIndex(idx + 1);
+          ps.searchNearBy(keyword, center, CONFIG.SEARCH_RADIUS, (status, result) => {
+            if (status === 'complete' && result.poiList) {
+              allResults = allResults.concat(result.poiList.pois || []);
+            }
+            fetchPage(idx + 1);
+          });
+        }
+        fetchPage(0);
+      });
+    }
+
+    function normalizeName(name) {
+      return (name || '').replace(/[（(].*?[)）]/g, '').replace(/[·•·\.\-_]/g, '').trim().toLowerCase();
+    }
+
+    function mergeScenicRatings(parks, scenicList) {
+      const scenicMap = {};
+      scenicList.forEach(s => {
+        if (!s.biz_ext || !s.biz_ext.rating) return;
+        const key = normalizeName(s.name);
+        const r = parseFloat(s.biz_ext.rating);
+        if (!isNaN(r) && r > 0) {
+          scenicMap[key] = {
+            rating: r,
+            cost: parseFloat(s.biz_ext.cost) || null,
+            reviewCount: parseInt(s.biz_ext.review_count) || null,
+          };
+        }
+      });
+
+      let merged = 0;
+      parks.forEach(p => {
+        const key = normalizeName(p.name);
+        const scenic = scenicMap[key];
+        if (scenic) {
+          if (!p.biz_ext) p.biz_ext = {};
+          if (!p.biz_ext.rating) p.biz_ext.rating = scenic.rating;
+          if (!p.biz_ext.cost) p.biz_ext.cost = scenic.cost;
+          if (!p.biz_ext.review_count) p.biz_ext.review_count = scenic.reviewCount;
+          merged++;
+        }
+      });
+      log(`评分合并: 从风景名胜搜索中匹配了 ${merged} 个公园的评分`);
+    }
+
+    // ==================== Park Search ====================
+    function searchParks(lnglat) {
+      const listEl = document.getElementById('parkList');
+      listEl.innerHTML = `<div class="loading-card"><div class="loading-spinner"></div><br>正在搜索附近公园...</div>`;
+
+      state.parks = [];
+      state.drivingReady = false;
+
+      const center = new AMap.LngLat(lnglat[0], lnglat[1]);
+      log('开始搜索公园，中心点: ' + lnglat[0] + ',' + lnglat[1]);
+
+      // Parallel search: parks (for coverage) + scenic spots (for ratings)
+      log('并行搜索: 公园 + 风景名胜...');
+      Promise.all([
+        searchWithType('公园', '公园', center, 2),
+        searchWithType('风景名胜', '公园', center, 2),
+      ]).then(([parks, scenic]) => {
+        log('公园搜索: ' + parks.length + ' 个, 风景名胜搜索: ' + scenic.length + ' 个');
+
+        // Merge scenic ratings into park data
+        mergeScenicRatings(parks, scenic);
+
+        const seen = new Set();
+        state.parks = parks.filter(p => {
+          if (seen.has(p.id)) return false;
+          seen.add(p.id);
+          return true;
+        });
+
+        // Also include scenic spots not already in park list
+        const parkNames = new Set(state.parks.map(p => normalizeName(p.name)));
+        scenic.forEach(s => {
+          if (seen.has(s.id)) return;
+          if (parkNames.has(normalizeName(s.name))) return;
+          seen.add(s.id);
+          s._fromScenic = true;
+          state.parks.push(s);
+        });
+        log('去重后共 ' + state.parks.length + ' 个 (含 ' + scenic.filter(s => s._fromScenic).length + ' 个风景名胜补充)');
+
+        if (state.parks.length === 0) {
+          log('未找到任何公园，尝试换一种搜索方式...');
+          searchParksFallback(lnglat);
+          return;
+        }
+
+        // Calculate straight-line distances and immediate drive estimates
+        state.parks.forEach(park => {
+          analyzePark(park);
+          const parkLngLat = new AMap.LngLat(park.location.lng, park.location.lat);
+          park._straightDist = center.distance(parkLngLat);
+          park._matched = true;
+          park.driving = estimateDrive(park._straightDist);
+        });
+
+        state.parks.sort((a, b) => a._straightDist - b._straightDist);
+
+        // Log ratings found
+        const withRatings = state.parks.filter(p => p._rating).length;
+        log('有评分的公园: ' + withRatings + '/' + state.parks.length);
+
+        applyFilters();
+        addParkMarkers();
+
+        calculateDrivingRoutes(lnglat);
+        searchNearbyKidsFacilities(lnglat);
+      });
+    }
+
+    // Fallback: search by keyword instead of type
+    function searchParksFallback(lnglat) {
+      const center = new AMap.LngLat(lnglat[0], lnglat[1]);
+      const placeSearch = new AMap.PlaceSearch({
+        pageSize: CONFIG.SEARCH_PAGESIZE,
+        extensions: 'all',
+      });
+
+      placeSearch.searchNearBy('公园', center, CONFIG.SEARCH_RADIUS, (status, result) => {
+        log('Fallback搜索: status=' + status);
+        if (status === 'complete' && result.poiList) {
+          const pois = result.poiList.pois || [];
+          log('Fallback找到 ' + pois.length + ' 个结果');
+
+          const seen = new Set();
+          state.parks = pois.filter(p => {
+            if (seen.has(p.id)) return false;
+            seen.add(p.id);
+            return true;
+          });
+
+          state.parks.forEach(park => {
+            analyzePark(park);
+            const parkLngLat = new AMap.LngLat(park.location.lng, park.location.lat);
+            park._straightDist = center.distance(parkLngLat);
+            park._matched = true;
+            park.driving = estimateDrive(park._straightDist);
+          });
+
+          state.parks.sort((a, b) => a._straightDist - b._straightDist);
+          applyFilters();
+          addParkMarkers();
+          if (state.parks.length > 0) {
+            calculateDrivingRoutes(lnglat);
+            searchNearbyKidsFacilities(lnglat);
+          }
+        } else {
+          log('Fallback也未找到公园');
+          const listEl = document.getElementById('parkList');
+          listEl.innerHTML = `<div class="empty-state">
+            <p>未找到公园，请检查API Key是否正确<br>
+            右下角日志可能有错误信息</p>
+          </div>`;
+        }
+      });
+    }
+
+    // ==================== Nearby Kids Facilities Search ====================
+    function searchNearbyKidsFacilities(lnglat) {
+      kidsFacilityMarkers.forEach(m => m.setMap(null));
+      kidsFacilityMarkers = [];
+
+      const center = new AMap.LngLat(lnglat[0], lnglat[1]);
+      const keywords = ['儿童乐园', '游乐场', '亲子乐园', '儿童公园', '淘气堡', '蹦床公园'];
+
+      let allKidsPOIs = [];
+      let completed = 0;
+
+      keywords.forEach((keyword, ki) => {
+        const placeSearch = new AMap.PlaceSearch({
+          pageSize: 20,
+          extensions: 'all',
+        });
+
+        placeSearch.searchNearBy(keyword, center, CONFIG.SEARCH_RADIUS, (status, result) => {
+          completed++;
+          if (status === 'complete' && result.poiList) {
+            const pois = result.poiList.pois || [];
+            log(`儿童设施搜索"${keyword}": 找到 ${pois.length} 个`);
+            pois.forEach(p => { p._keyword = keyword; });
+            allKidsPOIs = allKidsPOIs.concat(pois);
+          }
+          if (completed >= keywords.length) {
+            // Deduplicate
+            const seen = new Set();
+            allKidsPOIs = allKidsPOIs.filter(p => {
+              if (seen.has(p.id)) return false;
+              seen.add(p.id);
+              return true;
+            });
+
+            log(`儿童设施总计: ${allKidsPOIs.length} 个`);
+
+            // Add markers
+            allKidsPOIs.forEach(poi => {
+              const dist = center.distance(new AMap.LngLat(poi.location.lng, poi.location.lat));
+              const marker = new AMap.Marker({
+                position: [poi.location.lng, poi.location.lat],
+                title: poi.name,
+                offset: new AMap.Pixel(-10, -10),
+                content: `<div style="
+                  width:20px;height:20px;
+                  background:#e91e63;border-radius:50%;
+                  border:2px solid #fff;box-shadow:0 2px 6px rgba(233,30,99,0.5);
+                  cursor:pointer;display:flex;align-items:center;justify-content:center;
+                  font-size:10px;color:#fff;
+                ">童</div>`,
+                zIndex: 90,
+              });
+              marker.on('click', () => {
+                const infoWindow = new AMap.InfoWindow({
+                  content: `<div style="padding:8px 12px;font-size:13px;max-width:200px;">
+                    <strong>${poi.name}</strong><br>
+                    <span style="color:#999;font-size:11px;">${poi.address || ''}</span><br>
+                    <span style="color:#e91e63;">距起点 ${(dist/1000).toFixed(1)}km</span>
+                    ${poi._keyword ? `<br><span style="font-size:11px;color:#aaa;">类型: ${poi._keyword}</span>` : ''}
+                  </div>`,
+                  offset: new AMap.Pixel(0, -28),
+                });
+                infoWindow.open(state.map, [poi.location.lng, poi.location.lat]);
+              });
+              marker.setMap(state.map);
+              kidsFacilityMarkers.push(marker);
+            });
+          }
+        });
+      });
+    }
+
+    // ==================== Driving Route Calculation ====================
+    async function calculateDrivingRoutes(startLngLat) {
+      const parksToCalc = state.parks.slice(0, CONFIG.MAX_DRIVING_CALC);
+      log('开始计算 ' + parksToCalc.length + ' 个公园的驾车路线...');
+
+      for (let i = 0; i < parksToCalc.length; i += CONFIG.DRIVE_BATCH_SIZE) {
+        const batch = parksToCalc.slice(i, i + CONFIG.DRIVE_BATCH_SIZE);
+        await Promise.all(batch.map(park => calcDriving(startLngLat, park)));
+
+        applyFilters();
+        updateParkMarkers();
+      }
+
+      state.drivingReady = true;
+      log('驾车路线全部计算完成');
+    }
+
+    function calcDriving(startLngLat, park) {
+      return new Promise((resolve) => {
+        try {
+          const driving = new AMap.Driving({ policy: AMap.DrivingPolicy.LEAST_TIME });
+
+          const timeout = setTimeout(() => {
+            resolve();
+          }, 5000);
+
+          driving.search(
+            new AMap.LngLat(startLngLat[0], startLngLat[1]),
+            new AMap.LngLat(park.location.lng, park.location.lat),
+            (status, result) => {
+              clearTimeout(timeout);
+              if (status === 'complete' && result.routes && result.routes.length > 0) {
+                const route = result.routes[0];
+                park.driving = {
+                  distance: route.distance,
+                  duration: route.time,
+                  taxiCost: route.taxi_cost || 0,
+                  isEstimate: false,
+                };
+              } else {
+                log('驾车计算失败 ' + park.name + ': status=' + status);
+              }
+              resolve();
+            }
+          );
+        } catch (e) {
+          log('驾车计算异常 ' + park.name + ': ' + e.message);
+          resolve();
+        }
+      });
+    }
+
+    // ==================== Park Markers ====================
+    let parkMarkers = [];
+    let kidsFacilityMarkers = [];
+
+    function addParkMarkers() {
+      parkMarkers.forEach(m => m.setMap(null));
+      parkMarkers = [];
+
+      state.parks.forEach(park => {
+        const marker = new AMap.Marker({
+          position: [park.location.lng, park.location.lat],
+          title: park.name,
+          offset: new AMap.Pixel(-12, -12),
+          content: createParkMarkerContent(park, true),
+        });
+        marker.on('click', () => selectPark(park.id));
+        marker.setMap(state.map);
+        parkMarkers.push(marker);
+      });
+    }
+
+    function updateParkMarkers() {
+      const hasFilter = state.filters.distance !== 'all' || state.filters.drive !== 'all' || state.filters.size !== 'all' || state.filters.facility !== 'all' || state.filters.rating !== 'all';
+      parkMarkers.forEach((marker, idx) => {
+        const park = state.parks[idx];
+        if (!park) return;
+        const matched = hasFilter ? (park._matched !== false) : true;
+        marker.setContent(createParkMarkerContent(park, matched));
+        marker.setMap(state.map);
+      });
+    }
+
+    function createParkMarkerContent(park, matched) {
+      const distKm = park._straightDist / 1000;
+      const color = distKm < 10 ? '#2d9f6f' : distKm < 30 ? '#e67e22' : '#e74c3c';
+      const sizeMap = { large: 32, medium: 22, small: 14 };
+      const baseSize = sizeMap[park._size] || 20;
+      const size = matched ? baseSize : 12;
+      const opacity = matched ? 1 : 0.3;
+      // Show category icon on larger markers
+      const showLabel = baseSize >= 22;
+      const fontSize = baseSize >= 32 ? 14 : 10;
+      return `<div style="
+        width:${size}px;height:${size}px;
+        background:${color};border-radius:50%;
+        border:2px solid white;
+        box-shadow:0 2px 6px rgba(0,0,0,0.3);
+        cursor:pointer;opacity:${opacity};
+        transition:all 0.3s;
+        display:flex;align-items:center;justify-content:center;
+        font-size:${fontSize}px;color:#fff;font-weight:700;
+        text-shadow:0 1px 1px rgba(0,0,0,0.3);
+      ">${showLabel ? getSizeIcon(park._size) : ''}</div>`;
+    }
+
+    function getSizeIcon(size) {
+      if (size === 'large') return '林';
+      if (size === 'medium') return '园';
+      return '';
+    }
+
+    // ==================== Filter & Sort ====================
+    const FILTER_OPTIONS = {
+      distance: [
+        { value: 'all', label: '全部距离' },
+        { value: '0-5', label: '小于 5km' },
+        { value: '5-10', label: '5km - 10km' },
+        { value: '10-20', label: '10km - 20km' },
+        { value: '20-50', label: '20km - 50km' },
+        { value: '50-999', label: '大于 50km' },
+      ],
+      drive: [
+        { value: 'all', label: '全部车程' },
+        { value: '0-20', label: '小于 20分钟' },
+        { value: '20-30', label: '20 - 30分钟' },
+        { value: '30-60', label: '30分钟 - 1小时' },
+        { value: '60-120', label: '1 - 2小时' },
+        { value: '120-9999', label: '大于 2小时' },
+      ],
+      size: [
+        { value: 'all', label: '全部规模' },
+        { value: 'large', label: '大型公园' },
+        { value: 'medium', label: '中型公园' },
+        { value: 'small', label: '小型公园' },
+      ],
+      facility: [
+        { value: 'all', label: '全部设施' },
+        { value: 'has-kids', label: '有儿童设施' },
+        { value: 'playground', label: '游乐场 / 滑梯' },
+        { value: 'sand', label: '沙坑 / 沙池' },
+        { value: 'water', label: '戏水 / 喷泉' },
+      ],
+      rating: [
+        { value: 'all', label: '全部评分' },
+        { value: '4.5-5', label: '4.5分及以上' },
+        { value: '4-5', label: '4分及以上' },
+        { value: '3-5', label: '3分及以上' },
+        { value: '0-3', label: '3分以下' },
+        { value: 'none', label: '暂无评分' },
+      ],
+    };
+
+    state.activeFilterTab = 'distance';
+
+    function switchFilterTab(tab) {
+      state.activeFilterTab = tab;
+      document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+      document.querySelector(`.filter-tab[data-tab="${tab}"]`).classList.add('active');
+      const select = document.getElementById('filterSelect');
+      select.innerHTML = FILTER_OPTIONS[tab].map(opt =>
+        `<option value="${opt.value}" ${state.filters[tab] === opt.value ? 'selected' : ''}>${opt.label}</option>`
+      ).join('');
+    }
+
+    function onFilterSelect() {
+      const select = document.getElementById('filterSelect');
+      const tab = state.activeFilterTab;
+      state.filters[tab] = select.value;
+      updateFilterDots();
+      applyFilters();
+    }
+
+    function updateFilterDots() {
+      ['distance', 'drive', 'size', 'facility', 'rating'].forEach(t => {
+        const dot = document.getElementById('dot' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (dot) {
+          dot.classList.toggle('show', state.filters[t] !== 'all');
+        }
+      });
+    }
+
+    function initFilterBar() {
+      switchFilterTab('distance');
+      updateFilterDots();
+    }
+
+    function applyFilters() {
+      const parks = state.parks;
+      const hasDistFilter = state.filters.distance !== 'all';
+      const hasDriveFilter = state.filters.drive !== 'all';
+      const hasSizeFilter = state.filters.size !== 'all';
+      const hasFacilityFilter = state.filters.facility !== 'all';
+      const hasRatingFilter = state.filters.rating !== 'all';
+      const hasAnyFilter = hasDistFilter || hasDriveFilter || hasSizeFilter || hasFacilityFilter || hasRatingFilter;
+      let matchCount = 0;
+
+      parks.forEach(p => {
+        let matched = true;
+
+        if (hasDistFilter) {
+          const [min, max] = state.filters.distance.split('-').map(Number);
+          const distKm = p._straightDist / 1000;
+          matched = matched && (distKm >= min && distKm < max);
+        }
+
+        if (hasDriveFilter && p.driving) {
+          const [min, max] = state.filters.drive.split('-').map(Number);
+          const durationMin = p.driving.duration / 60;
+          matched = matched && (durationMin >= min && durationMin < max);
+        }
+
+        if (hasSizeFilter) {
+          matched = matched && (p._size === state.filters.size);
+        }
+
+        if (state.filters.facility !== 'all') {
+          const facilityTypes = (p._facilities || []).map(f => f.type);
+          if (state.filters.facility === 'has-kids') {
+            matched = matched && facilityTypes.length > 0;
+          } else {
+            matched = matched && facilityTypes.includes(state.filters.facility);
+          }
+        }
+
+        if (hasRatingFilter) {
+          const r = p._rating;
+          if (state.filters.rating === 'none') {
+            matched = matched && (r === null);
+          } else {
+            const [min, max] = state.filters.rating.split('-').map(Number);
+            matched = matched && (r !== null && r >= min && r < max);
+          }
+        }
+
+        p._matched = matched;
+        if (matched) matchCount++;
+      });
+
+      // Sort: matched first, then by sort key
+      const sorted = sortParkList([...parks]);
+      if (hasAnyFilter) {
+        sorted.sort((a, b) => (b._matched ? 1 : 0) - (a._matched ? 1 : 0));
+      }
+
+      renderParkList(sorted);
+      updateParkMarkers();
+
+      const total = parks.length;
+      if (hasAnyFilter) {
+        document.getElementById('statsText').innerHTML =
+          `符合条件 <strong style="color:var(--primary)">${matchCount}</strong> / ${total} 个公园` +
+          (state.drivingReady ? '' : ' <span style="font-size:11px;color:#999">(车程更新中)</span>');
+      } else {
+        document.getElementById('statsText').innerHTML = `找到 <strong>${total}</strong> 个公园`;
+      }
+    }
+
+    function sortParks(sortType, btnEl) {
+      state.currentSort = sortType;
+      document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+      applyFilters();
+    }
+
+    function sortParkList(parks) {
+      if (state.currentSort === 'distance') {
+        parks.sort((a, b) => a._straightDist - b._straightDist);
+      } else if (state.currentSort === 'driveTime') {
+        parks.sort((a, b) => {
+          const aTime = a.driving ? a.driving.duration : Infinity;
+          const bTime = b.driving ? b.driving.duration : Infinity;
+          return aTime - bTime;
+        });
+      } else if (state.currentSort === 'size') {
+        const sizeOrder = { large: 0, medium: 1, small: 2 };
+        parks.sort((a, b) => {
+          const sa = sizeOrder[a._size] ?? 1;
+          const sb = sizeOrder[b._size] ?? 1;
+          if (sa !== sb) return sa - sb;
+          return a._straightDist - b._straightDist;
+        });
+      } else if (state.currentSort === 'rating') {
+        parks.sort((a, b) => {
+          const aR = a._rating || 0;
+          const bR = b._rating || 0;
+          if (bR !== aR) return bR - aR;
+          return a._straightDist - b._straightDist;
+        });
+      }
+      return parks;
+    }
+
+    // ==================== Render Park List ====================
+    function renderParkList(parks) {
+      const listEl = document.getElementById('parkList');
+
+      if (parks.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+          <p>没有找到公园<br>请调整出发地址</p>
+        </div>`;
+        return;
+      }
+
+      const hasFilter = state.filters.distance !== 'all' || state.filters.drive !== 'all' || state.filters.size !== 'all' || state.filters.facility !== 'all' || state.filters.rating !== 'all';
+
+      listEl.innerHTML = parks.map(park => {
+        const driving = park.driving;
+        const isActive = park.id === state.activeParkId;
+        const matched = park._matched !== false;
+        const dimmed = hasFilter && !matched;
+
+        let cardClass = 'park-card';
+        if (isActive) cardClass += ' active';
+        else if (matched && hasFilter) cardClass += ' matched';
+        if (dimmed) cardClass += ' dimmed';
+
+        const driveStr = driving ? formatDuration(driving.duration) : '计算中...';
+        const distStr = driving ? formatDist(driving.distance) : formatDist(park._straightDist);
+        const estTag = (driving && driving.isEstimate)
+          ? ' <span style="font-size:10px;color:#aaa">(估)</span>' : '';
+
+        const sizeLabel = { large: '大型', medium: '中型', small: '小型' };
+        const sizeColor = { large: '#2d9f6f', medium: '#e67e22', small: '#95a5a6' };
+
+        return `<div class="${cardClass}" onclick="selectPark('${park.id}')">
+          <div class="park-name">
+            ${park.name}
+            <span style="display:inline-flex;gap:4px;vertical-align:middle;">
+              ${getDistanceTag(park._straightDist)}
+              <span class="tag" style="background:${sizeColor[park._size]}15;color:${sizeColor[park._size]};font-weight:600;">${sizeLabel[park._size] || '中型'}</span>
+            </span>
+          </div>
+          <div class="park-address">${park._category}${park._cost ? ' · 门票约' + park._cost + '元' : ''} · ${park.address || park.cityname + park.adname}</div>
+          ${renderRatingRow(park)}
+          <div class="park-meta">
+            <span class="meta-distance">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              ${distStr}
+            </span>
+            <span class="meta-drive">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+              ${driveStr}${estTag}
+            </span>
+            ${driving && driving.taxiCost ? `<span style="color:#e67e22">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+              约${driving.taxiCost.toFixed(0)}元
+            </span>` : ''}
+          </div>
+          ${renderFacilityTags(park)}
+        </div>`;
+      }).join('');
+    }
+
+    function getDistanceTag(distMeters) {
+      const km = distMeters / 1000;
+      if (km < 10) return '<span class="tag" style="background:#e8f5ee;color:#2d9f6f">很近</span>';
+      if (km < 30) return '<span class="tag" style="background:#fef3e2;color:#e67e22">适中</span>';
+      return '<span class="tag" style="background:#fde8e8;color:#e74c3c">较远</span>';
+    }
+
+    function formatDist(meters) {
+      if (meters < 1000) return `${meters.toFixed(0)}m`;
+      return `${(meters / 1000).toFixed(1)}km`;
+    }
+
+    function formatDuration(seconds) {
+      const min = seconds / 60;
+      if (min < 60) return `${Math.round(min)}分钟`;
+      const h = Math.floor(min / 60);
+      const m = Math.round(min % 60);
+      return m > 0 ? `${h}小时${m}分钟` : `${h}小时`;
+    }
+
+    function renderRatingRow(park) {
+      const rating = park._rating;
+      const reviewCount = park._reviewCount;
+      if (rating === null || rating === undefined) {
+        return `<div style="font-size:12px;color:#bbb;margin-top:2px;">暂无评分</div>`;
+      }
+      const fullStars = Math.floor(rating);
+      const halfStar = rating - fullStars >= 0.5;
+      const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+      const starHTML = '★'.repeat(fullStars) + (halfStar ? '☆' : '') + '☆'.repeat(emptyStars);
+      const ratingColor = rating >= 4.5 ? '#e74c3c' : rating >= 4 ? '#e67e22' : rating >= 3 ? '#d4ac0d' : '#95a5a6';
+      return `<div style="font-size:12px;margin-top:4px;display:flex;align-items:center;gap:6px;">
+        <span style="color:${ratingColor};letter-spacing:1px;font-size:13px;">${starHTML}</span>
+        <span style="font-weight:700;color:${ratingColor};">${rating.toFixed(1)}</span>
+        ${reviewCount ? `<span style="color:#aaa;">${reviewCount}条评价</span>` : ''}
+        ${park._tagScore ? `<span style="color:#aaa;font-size:11px;">${park._tagScore}</span>` : ''}
+      </div>`;
+    }
+
+    function renderFacilityTags(park) {
+      const facilities = park._facilities || [];
+      if (facilities.length === 0) {
+        return `<div class="no-facility">暂无低幼设施信息</div>`;
+      }
+      const icons = { slide: '🛝', swing: '🎠', sand: '🏖️', water: '💧', playground: '🎪', kids: '👶', family: '⛺', ride: '🎢' };
+      return `<div class="facility-section-title">👶 低幼设施</div>
+        <div class="facility-tags">
+          ${facilities.map(f =>
+            `<span class="facility-tag ${f.type}">${icons[f.type] || '📍'} ${f.label}</span>`
+          ).join('')}
+        </div>`;
+    }
+
+    // ==================== Select Park & Show Route ====================
+    function selectPark(parkId) {
+      const park = state.parks.find(p => p.id === parkId);
+      if (!park) return;
+
+      state.activeParkId = parkId;
+      document.querySelectorAll('.park-card').forEach(card => card.classList.remove('active'));
+
+      state.map.setCenter([park.location.lng, park.location.lat]);
+      state.map.setZoom(14);
+      showDrivingRoute(park);
+    }
+
+    function showDrivingRoute(park) {
+      if (!state.startLngLat) return;
+
+      if (state.drivingRoute) {
+        state.drivingRoute.clear();
+        state.drivingRoute = null;
+      }
+
+      try {
+        const driving = new AMap.Driving({
+          map: state.map,
+          policy: AMap.DrivingPolicy.LEAST_TIME,
+          hideMarkers: false,
+          autoFitView: false,
+        });
+
+        driving.search(
+          new AMap.LngLat(state.startLngLat[0], state.startLngLat[1]),
+          new AMap.LngLat(park.location.lng, park.location.lat),
+          (status, result) => {
+            state.drivingRoute = driving;
+
+            if (status === 'complete' && result.routes && result.routes.length > 0) {
+              const route = result.routes[0];
+              const distStr = formatDist(route.distance);
+              const timeStr = formatDuration(route.time);
+              const taxiStr = route.taxi_cost ? `约${route.taxi_cost.toFixed(0)}元` : '未知';
+
+              document.getElementById('routeTitle').textContent = `前往 ${park.name}`;
+              document.getElementById('routeDetails').innerHTML = `
+                <div class="route-detail-item">
+                  <span class="label">驾车距离</span>
+                  <span class="value">${distStr}</span>
+                </div>
+                <div class="route-detail-item">
+                  <span class="label">预计车程</span>
+                  <span class="value" style="color:var(--primary)">${timeStr}</span>
+                </div>
+                <div class="route-detail-item">
+                  <span class="label">打车费用</span>
+                  <span class="value">${taxiStr}</span>
+                </div>
+                <div class="route-detail-item">
+                  <span class="label">直线距离</span>
+                  <span class="value">${formatDist(park._straightDist)}</span>
+                </div>
+              `;
+              document.getElementById('routePanel').classList.add('show');
+            }
+          }
+        );
+      } catch (e) {
+        // Fallback: show estimated info
+        if (park.driving) {
+          document.getElementById('routeTitle').textContent = `前往 ${park.name}（预估）`;
+          document.getElementById('routeDetails').innerHTML = `
+            <div class="route-detail-item">
+              <span class="label">预估距离</span>
+              <span class="value">${formatDist(park.driving.distance)}</span>
+            </div>
+            <div class="route-detail-item">
+              <span class="label">预估车程</span>
+              <span class="value" style="color:var(--primary)">${formatDuration(park.driving.duration)}</span>
+            </div>
+            <div class="route-detail-item">
+              <span class="label">直线距离</span>
+              <span class="value">${formatDist(park._straightDist)}</span>
+            </div>
+          `;
+          document.getElementById('routePanel').classList.add('show');
+        }
+      }
+    }
+
+    function closeRoutePanel() {
+      document.getElementById('routePanel').classList.remove('show');
+      if (state.drivingRoute) {
+        state.drivingRoute.clear();
+        state.drivingRoute = null;
+      }
+      state.activeParkId = null;
+      applyFilters();
+    }
+
+    // ==================== Enter Key Support ====================
+    document.getElementById('addressInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchFromAddress();
+    });
+
+    // ==================== Boot ====================
+    initFilterBar();
+    init();
+  </script>
+</body>
+</html>
